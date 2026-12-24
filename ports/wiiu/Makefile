@@ -7,7 +7,7 @@ include $(WUT_ROOT)/share/wut_rules
 CFLAGS  := -O2 -Wall $(MACHDEP) -D__WIIU__ -ffunction-sections -fdata-sections \
            -I../include -I../common -Igmu -I$(WUT_ROOT)/include \
            -I$(LIBS_DIR)/libwiiuinput/include -I$(LIBS_DIR)/libwiiuupdate/include
-LDFLAGS := $(RPXSPECS) $(MACHDEP) -Wl,--gc-sections \
+LDFLAGS := $(RPXSPECS) $(MACHDEP) -Wl,--gc-sections $(TLS_WRAP) \
            -L$(LIBS_DIR)/libwiiuinput/lib -L$(LIBS_DIR)/libwiiuupdate/lib -L$(WUT_ROOT)/lib
 LIBS    := -linput-wiiu -lwiiuupdate -lwut -lm
 RUSTLIB := $(CARGO_TARGET_DIR)/powerpc-nintendo-wii/release/libfliwheel_console.a

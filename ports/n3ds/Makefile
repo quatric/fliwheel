@@ -5,7 +5,7 @@ CC      := $(DEVKITARM)/bin/arm-none-eabi-gcc
 ARCH    := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 CFLAGS  := -O2 -Wall $(ARCH) -D__3DS__ -ffunction-sections -fdata-sections \
            -I../include -I../common -I$(CTRULIB)/include -I$(LIBS_DIR)/lib3dsupdate/include
-LDFLAGS := -specs=3dsx.specs $(ARCH) -Wl,--gc-sections \
+LDFLAGS := -specs=3dsx.specs $(ARCH) -Wl,--gc-sections $(TLS_WRAP) \
            -L$(LIBS_DIR)/lib3dsupdate/lib -L$(CTRULIB)/lib
 LIBS    := -l3dsupdate -lctru -lm
 RUSTLIB := $(CARGO_TARGET_DIR)/armv6k-nintendo-3ds/release/libfliwheel_console.a

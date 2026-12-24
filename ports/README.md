@@ -6,7 +6,7 @@ frontend over the shared app in `common/`.
 
 | Console | Build | Output | Run on the console or an emulator |
 | --- | --- | --- | --- |
-| Wii | `make -C ports/wii` | `boot.dol` (`sd:/apps/fliwheel/`) | not yet |
+| Wii | `make -C ports/wii` | `boot.dol` (`sd:/apps/fliwheel/`) | self test passes in Dolphin |
 | Wii U (Aroma) | `make -C ports/wiiu` | `fliwheel.wuhb` | not yet |
 | 3DS | `make -C ports/n3ds` | `fliwheel.3dsx` | not yet |
 | Switch | `make -C ports/switch` | `fliwheel.nro` | not yet |
@@ -32,14 +32,23 @@ built into Rust).
 ## Testing
 
 `make -C ports/testgame check` runs a small original ARM program through the C
-API on the build machine. `scripts/dolphin-test.sh` boots the Wii build in a
-scriptable (Felk) Dolphin and saves screenshots; it has not produced a frame yet.
+API on the build machine.
+
+`sh ports/scripts/dolphin-test.sh` boots the Wii build in Dolphin with that
+program, waits for the app to log that it opened it, and checks the colour bars
+in a dumped frame.
+
+The Felk (scriptable) Dolphin builds tried so far hang inside libogc2's
+`SYS_Init`, before `main`, even for an empty libogc2 program; stock Dolphin
+does not. `scripts/dolphin-shot.py` is the script for a Felk build that does
+boot.
 
 ## Limits
 
 * **DS:** this core does not fit. The DS has 4 MB of RAM, the game heap alone
   may grow to 64 MB, the program is about 2 MB, and Rust has no `std` there.
-* **Speed** has not been measured on any console. The guest CPU is interpreted,
-  so the 3DS (above all the old model) and the Wii may be too slow.
+* **Speed:** the Wii build runs about 0.8 million guest instructions a second
+  in Dolphin on the self test, against 55 million on a desktop. That is far too
+  slow for real games. Real hardware and the other consoles are unmeasured.
 * **Audio:** WAV only; `.m4a` and `.mp3` music is silent.
 * The self updaters look at `quatric/fliwheel` releases.

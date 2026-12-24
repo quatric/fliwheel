@@ -81,6 +81,9 @@ static void play(const char *name)
     text(8, 8, "LOADING", 0xffffffff);
     plat_present(screen);
 
+    char opening[960];
+    snprintf(opening, sizeof(opening), "opening %s", path);
+    plat_log(opening);
     Fw *fw = fw_open(path, err, sizeof(err));
     PlatInput in;
     if (!fw) {
@@ -108,6 +111,7 @@ static void play(const char *name)
     int last_position = -1;
     uint32_t reported = 0;
     uint64_t started = plat_millis(), shown = 0;
+    uint64_t measured = started, slices = 0, spent = 0;
     int state = 0;
     while (plat_poll(&in) && !(in.held & PB_QUIT) && state == 0) {
         for (int b = 0; b < 6; b++)
@@ -139,9 +143,21 @@ static void play(const char *name)
         /* Run until the next guest frame, or for a 30th of a second. */
         uint32_t frame = fw_frame_count(fw);
         uint64_t until = plat_millis() + 33;
-        do
+        uint64_t ran = plat_millis();
+        do {
             state = fw_run(fw, 20000);
-        while (state == 0 && fw_frame_count(fw) == frame && plat_millis() < until);
+            slices++;
+        } while (state == 0 && fw_frame_count(fw) == frame && plat_millis() < until);
+        spent += plat_millis() - ran;
+        if (plat_millis() - measured >= 5000 && spent) {
+            char line[160];
+            snprintf(line, sizeof(line), "speed: %llu thousand guest instructions per second, %llu screens in %llu ms",
+                     (unsigned long long)(slices * 20000 / spent), (unsigned long long)shown,
+                     (unsigned long long)(plat_millis() - started));
+            plat_log(line);
+            measured = plat_millis();
+            slices = spent = 0;
+        }
 
         FwAudio sound;
         while (fw_next_audio(fw, &sound))
@@ -192,6 +208,7 @@ int main(int argc, char **argv)
     char path[600], name[128] = "";
     snprintf(path, sizeof(path), "%sgames/autorun.txt", plat_base_dir());
     FILE *f = fopen(path, "r");
+    plat_log(f ? "autorun file found" : path);
     if (f) {
         if (fgets(name, sizeof(name), f))
             name[strcspn(name, "\r\n")] = 0;

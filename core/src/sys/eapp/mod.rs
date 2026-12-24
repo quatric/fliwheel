@@ -1611,8 +1611,23 @@ impl Eapp {
     /// DMA buffer at 0x1402_0000 and does NOT use the GL lifecycle (no
     /// ordinal-158/157 calls). So we must inject a frame present here.
     fn maybe_present_dma_frame(&mut self) {
-        // Only present once the DMA buffer is fully written. PopCap games
-        // write the entire 320×240 RGB565 buffer in one pass (~38K w32 writes).
+        // A present converts and blends the whole screen, which on a console
+        // takes tens of milliseconds. Leave the game at least as long to run
+        // before the next one: the buffer stays dirty until then.
+        #[cfg(feature = "sparse-ram")]
+        thread_local!(static DONE: std::cell::Cell<Option<(Instant, std::time::Duration)>> = std::cell::Cell::new(None));
+        #[cfg(feature = "sparse-ram")]
+        if DONE.with(|d| d.get().is_some_and(|(at, took)| at.elapsed() < took * 3)) {
+            return;
+        }
+        #[cfg(feature = "sparse-ram")]
+        let started = Instant::now();
+        self.present_dma_frame();
+        #[cfg(feature = "sparse-ram")]
+        DONE.with(|d| d.set(Some((Instant::now(), started.elapsed()))));
+    }
+
+    fn present_dma_frame(&mut self) {
         // Presenting a partially-written buffer shows a half-rendered frame.
         let fully_written = self.bus.hw_fb_write_max as usize >= DMA_FB_SIZE - 256;
         if !fully_written {

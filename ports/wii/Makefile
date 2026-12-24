@@ -8,7 +8,7 @@ ARCH     := -mrvl -mcpu=750 -meabi -mhard-float
 CFLAGS   := -O2 -Wall $(ARCH) -DGEKKO -ffunction-sections -fdata-sections \
             -I../include -I../common -I$(LIBOGC)/include \
             -I$(LIBS_DIR)/libwiiinput/include -I$(LIBS_DIR)/libwiiupdate/include
-LDFLAGS  := $(ARCH) -Wl,--gc-sections -Wl,-Map,build/fliwheel.map \
+LDFLAGS  := $(ARCH) -Wl,--gc-sections $(TLS_WRAP) -Wl,-Map,build/fliwheel.map \
             -L$(LIBS_DIR)/libwiiinput/lib -L$(LIBS_DIR)/libwiiupdate/lib -L$(LIBOGC)/lib
 LIBS     := -lwiiupdate -linput-wii -lwiikeyboard -lfat -lwiiuse -lbte -logc -lm
 RUSTLIB  := $(CARGO_TARGET_DIR)/powerpc-nintendo-wii/release/libfliwheel_console.a

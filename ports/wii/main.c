@@ -33,8 +33,19 @@ static char base[256] = "sd:/apps/fliwheel/";
 static void on_power(void) { powered_off = true; }
 static void on_reset(void) { powered_off = true; }
 
+/* The log, also kept in memory for test harnesses to read. */
+char fw_logbuf[4096];
+static size_t fw_loglen;
+
 void plat_log(const char *line)
 {
+    if (fw_loglen + 1 < sizeof(fw_logbuf)) {
+        int n = snprintf(fw_logbuf + fw_loglen, sizeof(fw_logbuf) - fw_loglen, "%s\n", line);
+        if (n > 0)
+            fw_loglen += (size_t)n;
+        if (fw_loglen >= sizeof(fw_logbuf))
+            fw_loglen = sizeof(fw_logbuf) - 1;
+    }
     SYS_Report("fliwheel: %s\n", line);
 }
 
@@ -86,12 +97,18 @@ static void video_init(void)
 
 bool plat_init(int argc, char **argv)
 {
+    plat_log("start");
+    /* Rust panics and allocation failures print to stderr: send it to the log. */
+    SYS_STDIO_Report(true);
     video_init();
+    plat_log("video up");
     SYS_SetPowerCallback(on_power);
     SYS_SetResetCallback(on_reset);
     if (!fatInitDefault())
         plat_log("no SD card or USB drive");
+    plat_log("storage done");
     INPUT_Init();
+    plat_log("input up");
     INPUT_SetScreenSize(640, 480);
     if (argc > 0 && argv[0] && strchr(argv[0], '/')) {
         snprintf(base, sizeof(base), "%s", argv[0]);
