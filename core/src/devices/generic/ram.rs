@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::vec::Vec;
 
-use byteorder::{ByteOrder, LittleEndian};
+use super::store::Store;
 
 use crate::devices::{Device, Probe};
 use crate::error::MemResult;
@@ -52,7 +52,7 @@ impl RamSnapshot {
 
 /// Basic RAM device.
 pub struct Ram {
-    mem: Vec<u8>,
+    mem: Store,
     /// One bit per page written since the last snapshot or restore.
     dirty: Vec<u64>,
     /// The snapshot the memory matched at the last snapshot or restore.
@@ -70,7 +70,7 @@ impl Ram {
     pub fn new(size: usize) -> Ram {
         let pages = size.div_ceil(PAGE_SIZE);
         Ram {
-            mem: vec![b'-'; size], // non-zero value to make it easier to spot bugs
+            mem: Store::new(size),
             dirty: vec![!0u64; pages.div_ceil(64)],
             base: None,
         }
@@ -110,20 +110,26 @@ impl Ram {
         if data.is_empty() {
             return;
         }
-        self.mem[offset..offset + data.len()].copy_from_slice(data);
+        self.mem.copy_in(offset, data);
         self.mark(offset, data.len());
+    }
+
+    /// Zero the whole memory without a temporary buffer of its size.
+    pub fn clear(&mut self) {
+        self.mem.fill_zero();
+        self.dirty.iter_mut().for_each(|w| *w = !0);
     }
 
     pub fn bulk_read(&self, offset: u32, data: &mut [u8]) {
         let offset = offset as usize;
-        data.copy_from_slice(&self.mem[offset..offset + data.len()]);
+        self.mem.copy_out(offset, data);
     }
 
     fn page_bytes(&self, p: usize) -> [u8; PAGE_SIZE] {
         let mut b = [0u8; PAGE_SIZE];
         let start = p * PAGE_SIZE;
         let end = (start + PAGE_SIZE).min(self.mem.len());
-        b[..end - start].copy_from_slice(&self.mem[start..end]);
+        self.mem.copy_out(start, &mut b[..end - start]);
         b
     }
 
@@ -171,7 +177,7 @@ impl Ram {
             if !same {
                 let start = p * PAGE_SIZE;
                 let end = (start + PAGE_SIZE).min(self.mem.len());
-                self.mem[start..end].copy_from_slice(&page[..end - start]);
+                self.mem.copy_in(start, &page[..end - start]);
             }
         }
         self.dirty.iter_mut().for_each(|w| *w = 0);
@@ -198,28 +204,28 @@ impl Memory for Ram {
     #[inline]
     fn r8(&mut self, offset: u32) -> MemResult<u8> {
         let offset = offset as usize;
-        let val = self.mem[offset];
+        let [val] = self.mem.read(offset);
         Ok(val)
     }
 
     #[inline]
     fn r16(&mut self, offset: u32) -> MemResult<u16> {
         let offset = offset as usize;
-        let val = LittleEndian::read_u16(&self.mem[offset..]);
+        let val = u16::from_le_bytes(self.mem.read(offset));
         Ok(val)
     }
 
     #[inline]
     fn r32(&mut self, offset: u32) -> MemResult<u32> {
         let offset = offset as usize;
-        let val = LittleEndian::read_u32(&self.mem[offset..]);
+        let val = u32::from_le_bytes(self.mem.read(offset));
         Ok(val)
     }
 
     #[inline]
     fn w8(&mut self, offset: u32, val: u8) -> MemResult<()> {
         let offset = offset as usize;
-        self.mem[offset] = val;
+        self.mem.write(offset, [val]);
         self.mark(offset, 1);
         Ok(())
     }
@@ -227,7 +233,7 @@ impl Memory for Ram {
     #[inline]
     fn w16(&mut self, offset: u32, val: u16) -> MemResult<()> {
         let offset = offset as usize;
-        LittleEndian::write_u16(&mut self.mem[offset..], val);
+        self.mem.write(offset, val.to_le_bytes());
         self.mark(offset, 2);
         Ok(())
     }
@@ -235,7 +241,7 @@ impl Memory for Ram {
     #[inline]
     fn w32(&mut self, offset: u32, val: u32) -> MemResult<()> {
         let offset = offset as usize;
-        LittleEndian::write_u32(&mut self.mem[offset..], val);
+        self.mem.write(offset, val.to_le_bytes());
         self.mark(offset, 4);
         Ok(())
     }
@@ -247,6 +253,8 @@ mod test {
 
     #[test]
     fn snapshots_share_untouched_pages_and_restore_exactly() {
+        // What unwritten RAM reads as.
+        let fill: u8 = if cfg!(feature = "sparse-ram") { 0 } else { b'-' };
         let mut ram = Ram::new(PAGE_SIZE * 5 + 100);
         ram.w32(10, 0x1234_5678).unwrap();
         let a = ram.snapshot();
@@ -260,9 +268,9 @@ mod test {
         ram.w8(3, 7).unwrap();
         assert!(ram.restore(&a));
         assert_eq!(ram.r32(10).unwrap(), 0x1234_5678);
-        assert_eq!(ram.r8(3).unwrap(), b'-');
-        assert_eq!(ram.r16(PAGE_SIZE as u32 * 2 + 7).unwrap(), 0x2d2d);
-        assert_eq!(ram.r8(PAGE_SIZE as u32 * 5 + 99).unwrap(), b'-');
+        assert_eq!(ram.r8(3).unwrap(), fill);
+        assert_eq!(ram.r16(PAGE_SIZE as u32 * 2 + 7).unwrap(), u16::from_le_bytes([fill; 2]));
+        assert_eq!(ram.r8(PAGE_SIZE as u32 * 5 + 99).unwrap(), fill);
         assert!(ram.restore(&b));
         assert_eq!(ram.r16(PAGE_SIZE as u32 * 2 + 7).unwrap(), 0xbeef);
         assert_eq!(ram.r8(PAGE_SIZE as u32 * 5 + 99).unwrap(), 9);

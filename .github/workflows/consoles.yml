@@ -1,0 +1,83 @@
+name: Consoles
+
+on:
+  push:
+    paths: ["core/**", "vendor/**", "runtime/src/db.rs", "runtime/games.toml", "ports/**", ".github/workflows/consoles.yml", ".gitmodules"]
+  pull_request:
+    paths: ["core/**", "vendor/**", "runtime/src/db.rs", "runtime/games.toml", "ports/**", ".github/workflows/consoles.yml", ".gitmodules"]
+  workflow_dispatch:
+
+concurrency:
+  group: consoles-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NIGHTLY: nightly-2026-12-23
+
+jobs:
+  host:
+    name: host self test
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev curl ca-certificates make
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain "$NIGHTLY"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Core tests with paged RAM
+        run: cargo +"$NIGHTLY" test -p fliwheel-core --features sparse-ram
+      - name: Self test
+        run: CARGO_TARGET_DIR="$PWD/ports/target" make -C ports/testgame check
+
+  console:
+    name: ${{ matrix.port }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - port: wii
+            image: ghcr.io/extremscorner/libogc2:latest
+            artifact: ports/wii/build/boot.dol
+          - port: wiiu
+            image: devkitpro/devkitppc:latest
+            packages: wut wut-tools
+            artifact: ports/wiiu/build/fliwheel.wuhb
+          - port: n3ds
+            image: devkitpro/devkitarm:latest
+            artifact: ports/n3ds/build/fliwheel.3dsx
+          - port: switch
+            image: devkitpro/devkita64:latest
+            artifact: ports/switch/build/fliwheel.nro
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install tools
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev curl ca-certificates make python3
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain "$NIGHTLY" -c rust-src
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      # pkg.devkitpro.org sometimes answers 403 to CI runners.
+      - name: Install devkitPro packages
+        if: matrix.packages
+        run: |
+          for i in 1 2 3; do
+            dkp-pacman -Sy --noconfirm --needed ${{ matrix.packages }} && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
+      - name: Patch std
+        run: ports/scripts/setup-std.sh
+      - name: Build
+        run: make -C ports/${{ matrix.port }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fliwheel-${{ matrix.port }}
+          path: ${{ matrix.artifact }}

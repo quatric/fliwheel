@@ -1,0 +1,26 @@
+[package]
+name = "fliwheel-console"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "fliwheel_console"
+crate-type = ["staticlib"]
+
+[dependencies]
+fliwheel-core = { path = "../../core", features = ["sparse-ram"] }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+[patch."https://github.com/daniel5151/armv4t_emu.git"]
+armv4t_emu = { path = "../../vendor/armv4t_emu" }
+
+[workspace]

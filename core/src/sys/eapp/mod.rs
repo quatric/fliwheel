@@ -98,6 +98,12 @@ pub(crate) fn keep<T>() -> T {
     unreachable!("a save state is restored in place")
 }
 
+/// Forget the options this thread has read, so the next game opened on it sees
+/// the environment as it is now. For hosts that run every game on one thread.
+pub fn reset_env_cache() {
+    ENV_CACHE.with(|cache| cache.borrow_mut().clear());
+}
+
 fn env_os(name: &str) -> Option<std::ffi::OsString> {
     ENV_CACHE.with(|cache| {
         if let Some(value) = cache.borrow().get(name) {
@@ -1214,16 +1220,14 @@ impl Eapp {
 
         let mapped_image_len = patched_image.len() + IMAGE_RAM_SLACK;
         let mut image_ram = Ram::new(mapped_image_len);
-        let image_zeroes = vec![0u8; mapped_image_len];
-        image_ram.bulk_write(0, &image_zeroes);
+        image_ram.clear();
         image_ram.bulk_write(0, &patched_image);
 
         let mut work_ram = Ram::new(WORK_RAM_SIZE);
-        let zeroes = vec![0u8; WORK_RAM_SIZE];
-        work_ram.bulk_write(0, &zeroes);
+        work_ram.clear();
 
         let mut game_heap = Ram::new(GAME_HEAP_SIZE);
-        game_heap.bulk_write(0, &vec![0u8; GAME_HEAP_SIZE]);
+        game_heap.clear();
 
         let mut eapp = Eapp {
             cpu,
@@ -1625,6 +1629,11 @@ impl Eapp {
         // Overlay DMA into live_gl and complete frame
         let completed = if let Some(lg) = self.live_gl.as_mut() {
             lg.begin_frame();
+            // A program that has never called the runtime only has the DMA
+            // buffer: nothing else would clear the frame before it.
+            if self.import_call_counts.is_empty() {
+                lg.forget_frame();
+            }
             lg.overlay_dma_rgb565(&dma_data);
             lg.complete_frame()
         } else {

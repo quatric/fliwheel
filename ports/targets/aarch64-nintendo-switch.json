@@ -1,0 +1,20 @@
+{
+  "arch": "aarch64",
+  "cpu": "cortex-a57",
+  "features": "+v8a,+neon,+fp-armv8",
+  "data-layout": "e-m:e-p270:32:32-p271:32:32-p272:64:64-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128-Fn32",
+  "llvm-target": "aarch64-unknown-none",
+  "linker": "aarch64-none-elf-gcc",
+  "linker-flavor": "gnu-cc",
+  "target-pointer-width": 64,
+  "max-atomic-width": 128,
+  "os": "horizon",
+  "env": "newlib",
+  "vendor": "nintendo",
+  "target-family": ["unix"],
+  "relocation-model": "pic",
+  "disable-redzone": true,
+  "panic-strategy": "abort",
+  "executables": true,
+  "has-thread-local": false
+}

@@ -1,0 +1,19 @@
+{
+  "arch": "powerpc",
+  "cpu": "750",
+  "data-layout": "E-m:e-p:32:32-Fn32-i64:64-n32",
+  "llvm-target": "powerpc-unknown-eabi",
+  "linker": "powerpc-eabi-gcc",
+  "linker-flavor": "gnu-cc",
+  "target-endian": "big",
+  "target-pointer-width": 32,
+  "max-atomic-width": 32,
+  "os": "horizon",
+  "env": "newlib",
+  "vendor": "nintendo",
+  "target-family": ["unix"],
+  "relocation-model": "static",
+  "panic-strategy": "abort",
+  "executables": true,
+  "has-thread-local": false
+}

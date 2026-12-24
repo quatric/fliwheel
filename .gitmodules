@@ -1,0 +1,21 @@
+[submodule "ports/lib/libwiiinput"]
+	path = ports/lib/libwiiinput
+	url = https://github.com/quatric/libwiiinput.git
+[submodule "ports/lib/libwiiuinput"]
+	path = ports/lib/libwiiuinput
+	url = https://github.com/quatric/libwiiuinput.git
+[submodule "ports/lib/libswitchinput"]
+	path = ports/lib/libswitchinput
+	url = https://github.com/quatric/libswitchinput.git
+[submodule "ports/lib/libwiiupdate"]
+	path = ports/lib/libwiiupdate
+	url = https://github.com/quatric/libwiiupdate.git
+[submodule "ports/lib/libwiiuupdate"]
+	path = ports/lib/libwiiuupdate
+	url = https://github.com/quatric/libwiiuupdate.git
+[submodule "ports/lib/libswitchupdate"]
+	path = ports/lib/libswitchupdate
+	url = https://github.com/quatric/libswitchupdate.git
+[submodule "ports/lib/lib3dsupdate"]
+	path = ports/lib/lib3dsupdate
+	url = https://github.com/quatric/lib3dsupdate.git

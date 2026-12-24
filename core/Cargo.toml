@@ -20,3 +20,7 @@ lz4_flex = "0.11"
 
 armv4t_emu = { git = "https://github.com/daniel5151/armv4t_emu.git", features = ["serde-serialize"] }
 aes = "0.8"
+
+[features]
+# Allocate guest RAM a page at a time, for consoles.
+sparse-ram = []

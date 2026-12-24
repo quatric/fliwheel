@@ -680,6 +680,11 @@ impl LiveGlState {
     /// buffer at 0x1402_0000, then GL draws overlay text/sprites on top.
     /// This method takes the DMA background, then alpha-blends the current
     /// framebuffer (which has transparent background + opaque sprites) on top.
+    /// Make the frame transparent, so a DMA overlay shows through all of it.
+    pub fn forget_frame(&mut self) {
+        self.framebuffer.iter_mut().for_each(|p| p.a = 0);
+    }
+
     pub fn overlay_dma_rgb565(&mut self, rgb565: &[u8]) {
         self.has_dma_overlay = true;
         if rgb565.len() < FB_WIDTH * FB_HEIGHT * 2 {
