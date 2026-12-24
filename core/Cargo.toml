@@ -24,3 +24,5 @@ aes = "0.8"
 [features]
 # Allocate guest RAM a page at a time, for consoles.
 sparse-ram = []
+# Skip the per-frame screen checksums (diagnostics only).
+no-frame-hash = []

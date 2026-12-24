@@ -712,6 +712,14 @@ impl LiveGlState {
                 let b8 = (b << 3) | (b >> 2);
                 let dst = self.framebuffer[y * FB_WIDTH + x];
                 let alpha = dst.a as u32;
+                // The usual cases need none of the arithmetic below.
+                if alpha == 0 {
+                    self.framebuffer[y * FB_WIDTH + x] = Rgba8::rgba(r8, g8, b8, 255);
+                    continue;
+                }
+                if alpha == 255 {
+                    continue;
+                }
                 // Alpha blend: dst over DMA background
                 let inv_a = 255 - alpha;
                 let out_r = ((r8 as u32 * inv_a + dst.r as u32 * alpha) / 255) as u8;

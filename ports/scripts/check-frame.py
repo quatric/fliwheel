@@ -39,12 +39,13 @@ def read_png(path):
 
 
 w, h, bpp, rows = read_png(sys.argv[1])
-# The middle of each bar, above the area the square moves in.
+# The middle of each bar, between the lowest the square goes (row 190 of 240)
+# and the frame counter (row 200).
 want = ["ffffff", "ffff00", "00ffff", "00ff00", "ff00ff", "ff0000", "0000ff", "000000"]
 got = []
 for bar in range(8):
     x = int((bar + 0.5) * w / 8)
-    pixel = rows[h // 20][x * bpp:x * bpp + 3]
+    pixel = rows[h * 195 // 240][x * bpp:x * bpp + 3]
     got.append("".join("ff" if v > 200 else "00" if v < 55 else "%02x" % v for v in pixel))
 if got != want:
     sys.exit("colour bars wrong: " + " ".join(got))

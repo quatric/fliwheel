@@ -38,6 +38,11 @@ API on the build machine.
 program, waits for the app to log that it opened it, and checks the colour bars
 in a dumped frame.
 
+To see where the Wii build spends its time, build it with `make PROFILE=1 -B`,
+run the test above for 40 seconds or more, then
+`python3 ports/scripts/profile.py <run folder>/dolphin.log ports/wii/build/fliwheel.elf`.
+Rebuild without `PROFILE` afterwards.
+
 The Felk (scriptable) Dolphin builds tried so far hang inside libogc2's
 `SYS_Init`, before `main`, even for an empty libogc2 program; stock Dolphin
 does not. `scripts/dolphin-shot.py` is the script for a Felk build that does
@@ -47,8 +52,11 @@ boot.
 
 * **DS:** this core does not fit. The DS has 4 MB of RAM, the game heap alone
   may grow to 64 MB, the program is about 2 MB, and Rust has no `std` there.
-* **Speed:** the Wii build runs about 0.8 million guest instructions a second
-  in Dolphin on the self test, against 55 million on a desktop. That is far too
-  slow for real games. Real hardware and the other consoles are unmeasured.
+* **Speed:** the Wii build runs about 2.2 million guest instructions a second
+  in Dolphin on the self test, against 55 million on a desktop. Most of that
+  time is now the ARM interpreter itself, so going much faster needs a
+  recompiler. Still too slow for real games. Real hardware and the other
+  consoles are unmeasured, and so are games that draw through the runtime's
+  graphics calls.
 * **Audio:** WAV only; `.m4a` and `.mp3` music is silent.
 * The self updaters look at `quatric/fliwheel` releases.

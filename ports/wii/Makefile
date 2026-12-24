@@ -13,6 +13,12 @@ LDFLAGS  := $(ARCH) -Wl,--gc-sections $(TLS_WRAP) -Wl,-Map,build/fliwheel.map \
 LIBS     := -lwiiupdate -linput-wii -lwiikeyboard -lfat -lwiiuse -lbte -logc -lm
 RUSTLIB  := $(CARGO_TARGET_DIR)/powerpc-nintendo-wii/release/libfliwheel_console.a
 SRC      := main.c ../common/app.c ../common/mixer.c ../common/shims.c
+# make PROFILE=1 logs where the time goes (read it with ../scripts/profile.py).
+ifdef PROFILE
+CFLAGS   += -DFW_PROFILE
+LDFLAGS  += -Wl,--wrap=c_decrementer_handler
+SRC      += profile.c
+endif
 
 all: build/boot.dol
 

@@ -127,8 +127,15 @@ void plat_exit(void)
     VIDEO_WaitVSync();
 }
 
+#ifdef FW_PROFILE
+void profile_tick(void);
+#endif
+
 bool plat_poll(PlatInput *in)
 {
+#ifdef FW_PROFILE
+    profile_tick();
+#endif
     static const struct { u32 wii; uint32_t app; } map[] = {
         { WPAD_BUTTON_UP, PB_UP }, { WPAD_BUTTON_DOWN, PB_DOWN },
         { WPAD_BUTTON_LEFT, PB_LEFT }, { WPAD_BUTTON_RIGHT, PB_RIGHT },
@@ -179,11 +186,16 @@ void plat_present(const uint32_t *argb)
     GX_End();
     back ^= 1;
     GX_DrawDone();
+    /* Until a refresh has passed, the TV is still showing this buffer. A game
+     * slower than the screen never waits here. */
+    static u32 flipped;
+    if (VIDEO_GetRetraceCount() == flipped)
+        VIDEO_WaitVSync();
     GX_CopyDisp(xfb[back], GX_TRUE);
     GX_Flush();
     VIDEO_SetNextFramebuffer(xfb[back]);
     VIDEO_Flush();
-    VIDEO_WaitVSync();
+    flipped = VIDEO_GetRetraceCount();
 }
 
 const char *plat_base_dir(void) { return base; }

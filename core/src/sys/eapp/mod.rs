@@ -2414,9 +2414,12 @@ impl Eapp {
         let to_poll = 10_000 - self.step_counter % 10_000 - 1;
         let limit = budget.min(to_hang).min(to_poll);
         let mut n = 0u64;
+        // The one hook the live renderer needs on its own account.
+        let text_hook = self.live_gl.is_some();
         while n < limit {
             let pc = self.cpu.pc();
-            if pc == BOOTSTRAP_RETURN_PC
+            if (text_hook && pc == TEXT_PUSH_CHAR_PC)
+                || pc == BOOTSTRAP_RETURN_PC
                 || pc == GUEST_CALLBACK_RETURN_PC
                 || pc == 0
                 || pc.wrapping_sub(TRAMPOLINE_BASE) < self.trampoline_span
@@ -13587,7 +13590,6 @@ impl Eapp {
             || self.title_hooks.1
             || self.pc_hooks.0.0
             || self.pc_hooks.1
-            || self.live_gl.is_some()
             || !self.guest_pc_trace_pcs.is_empty()
             || self.control.as_ref().is_some_and(|c| !c.traces.is_empty())
     }

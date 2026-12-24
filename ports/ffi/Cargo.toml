@@ -9,7 +9,7 @@ name = "fliwheel_console"
 crate-type = ["staticlib"]
 
 [dependencies]
-fliwheel-core = { path = "../../core", features = ["sparse-ram"] }
+fliwheel-core = { path = "../../core", features = ["sparse-ram", "no-frame-hash"] }
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"

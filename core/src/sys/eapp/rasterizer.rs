@@ -887,6 +887,11 @@ pub fn rasterize_quad(
 }
 
 pub fn framebuffer_hash(fb: &[Rgba8]) -> u64 {
+    // Only logs and capture tools read it, and hashing two screens a frame is
+    // a large share of a console's time.
+    if cfg!(feature = "no-frame-hash") {
+        return 0;
+    }
     let mut hash = 0xcbf29ce484222325u64;
     for px in fb {
         for b in [px.r, px.g, px.b, px.a] {
