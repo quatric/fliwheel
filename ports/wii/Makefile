@@ -24,7 +24,7 @@ all: build/boot.dol
 
 .PHONY: rust libs
 rust:
-	$(call cargo_std,$(PORTS)/targets/powerpc-nintendo-wii.json)
+	$(call cargo_std,$(PORTS)/targets/powerpc-nintendo-wii.json,--features jit)
 libs:
 	$(MAKE) -C $(LIBS_DIR)/libwiiinput
 	$(MAKE) -C $(LIBS_DIR)/libwiiupdate

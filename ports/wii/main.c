@@ -37,6 +37,15 @@ static void on_reset(void) { powered_off = true; }
 char fw_logbuf[4096];
 static size_t fw_loglen;
 
+/* The recompiler's code must reach the instruction cache. */
+void fw_jit_sync(const uint32_t *start, uint32_t bytes)
+{
+    DCFlushRange((void *)start, bytes);
+    ICInvalidateRange((void *)start, bytes);
+}
+
+int fw_jit_selftest(uint32_t seed, uint32_t trials, char *out, size_t out_len);
+
 void plat_log(const char *line)
 {
     if (fw_loglen + 1 < sizeof(fw_logbuf)) {
@@ -109,6 +118,19 @@ bool plat_init(int argc, char **argv)
     plat_log("storage done");
     INPUT_Init();
     plat_log("input up");
+    /* games/jittest asks for the recompiler's self test (test harnesses). */
+    char test[300];
+    snprintf(test, sizeof(test), "%sgames/jittest", base);
+    FILE *wanted = fopen(test, "r");
+    if (wanted) {
+        fclose(wanted);
+        static char difference[1024];
+        plat_log("jit test running");
+        if (fw_jit_selftest(1, 20000, difference, sizeof(difference)))
+            plat_log(difference);
+        else
+            plat_log("jit test passed");
+    }
     INPUT_SetScreenSize(640, 480);
     if (argc > 0 && argv[0] && strchr(argv[0], '/')) {
         snprintf(base, sizeof(base), "%s", argv[0]);

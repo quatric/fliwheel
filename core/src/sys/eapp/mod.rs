@@ -732,6 +732,9 @@ pub struct Eapp {
     nano_gl: nano_gl::NanoGl,
     /// The last distinct PCs, oldest at `.1`, for hang and fault reports.
     recent_pcs: Kept<([u32; RECENT_PC_LIMIT], usize)>,
+    /// The recompiler, made when first needed.
+    #[cfg(feature = "jit")]
+    jit: Kept<Option<Box<crate::jit::Jit>>>,
     input_state: Kept<Arc<Mutex<EappInputState>>>,
     /// Previous logical InputEvents event-id mask. The firmware event-list API
     /// reports button transitions (press/release nodes), not a permanently
@@ -1287,6 +1290,8 @@ impl Eapp {
             nano_users: nano::NanoUsers::default(),
             nano_gl: nano_gl::NanoGl::default(),
             recent_pcs: Kept(([0; RECENT_PC_LIMIT], 0)),
+            #[cfg(feature = "jit")]
+            jit: Kept(None),
             input_state: Kept(input_state),
             input_event_prev_mask: 0,
             input_event_reversed_owner: None,
@@ -2410,7 +2415,9 @@ impl Eapp {
             return Ok(0);
         }
         let hang_step = self.hang_watch.1.saturating_add(*self.hang_limit);
-        let to_hang = hang_step.saturating_sub(self.step_counter + 1);
+        // `step` reports the hang on reaching it; past it there is nothing
+        // left to stop for.
+        let to_hang = hang_step.checked_sub(self.step_counter + 1).unwrap_or(u64::MAX);
         let to_poll = 10_000 - self.step_counter % 10_000 - 1;
         let limit = budget.min(to_hang).min(to_poll);
         let mut n = 0u64;
@@ -2437,6 +2444,25 @@ impl Eapp {
                     } else if self.hle_pending.is_none() {
                         *self.hle_pending = self.hle_loop(lp, true).map(|(_, out)| (lp, out));
                     }
+                }
+            }
+            #[cfg(feature = "jit")]
+            if !*self.hle_check {
+                let span = self.trampoline_span;
+                let barrier = |pc: u32| {
+                    (text_hook && pc == TEXT_PUSH_CHAR_PC)
+                        || pc == BOOTSTRAP_RETURN_PC
+                        || pc == GUEST_CALLBACK_RETURN_PC
+                        || pc == 0
+                        || pc.wrapping_sub(TRAMPOLINE_BASE) < span
+                        || hle_blit::Loop::at(pc).is_some()
+                };
+                let jit = self.jit.get_or_insert_with(Default::default);
+                let ran = jit.run(&mut self.cpu, &mut self.bus, barrier, limit - n);
+                if ran > 0 {
+                    self.record_pc(pc);
+                    n += ran;
+                    continue;
                 }
             }
             if *self.hle_check {

@@ -30,7 +30,7 @@ jobs:
           curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain "$NIGHTLY"
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Core tests with paged RAM
-        run: cargo +"$NIGHTLY" test -p fliwheel-core --features sparse-ram
+        run: cargo +"$NIGHTLY" test -p fliwheel-core --features sparse-ram,jit
       - name: Self test
         run: CARGO_TARGET_DIR="$PWD/ports/target" make -C ports/testgame check
 

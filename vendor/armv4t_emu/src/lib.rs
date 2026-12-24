@@ -253,6 +253,12 @@ impl Cpu {
         self.reg.set(0, reg::CPSR, new_cpsr);
     }
 
+    /// The current mode's registers in place: r0-r15, then the CPSR. For a
+    /// recompiler, which must leave the mode bits alone.
+    pub fn regs_ptr(&mut self) -> *mut u32 {
+        self.reg.current_ptr()
+    }
+
     /// Check if CPU is currently in Thumb mode.
     #[inline]
     pub fn thumb_mode(&self) -> bool {

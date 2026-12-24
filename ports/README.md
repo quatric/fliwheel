@@ -36,7 +36,9 @@ API on the build machine.
 
 `sh ports/scripts/dolphin-test.sh` boots the Wii build in Dolphin with that
 program, waits for the app to log that it opened it, and checks the colour bars
-in a dumped frame.
+in a dumped frame. With `FLIWHEEL_JITTEST=1` it first runs 20,000 random ARM
+and Thumb programs through both the recompiler and the interpreter and
+compares registers, flags and memory.
 
 To see where the Wii build spends its time, build it with `make PROFILE=1 -B`,
 run the test above for 40 seconds or more, then
@@ -52,11 +54,12 @@ boot.
 
 * **DS:** this core does not fit. The DS has 4 MB of RAM, the game heap alone
   may grow to 64 MB, the program is about 2 MB, and Rust has no `std` there.
-* **Speed:** the Wii build runs about 2.2 million guest instructions a second
-  in Dolphin on the self test, against 55 million on a desktop. Most of that
-  time is now the ARM interpreter itself, so going much faster needs a
-  recompiler. Still too slow for real games. Real hardware and the other
-  consoles are unmeasured, and so are games that draw through the runtime's
-  graphics calls.
+* **Speed:** the Wii build recompiles ARM and Thumb to PowerPC and runs about
+  11 million guest instructions a second in Dolphin on the self test (2.2
+  million interpreted), against 55 million on a desktop. Real games are
+  untested, as is real hardware. The other consoles interpret.
+* **Self-modifying code:** the recompiler notices stores made by translated
+  code into translated code, not ones made by the interpreter or by file
+  loads. Code overwritten that way would run stale.
 * **Audio:** WAV only; `.m4a` and `.mp3` music is silent.
 * The self updaters look at `quatric/fliwheel` releases.

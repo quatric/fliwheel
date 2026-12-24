@@ -144,6 +144,10 @@ impl RegFile {
         REG_MAP[self.bank].iter().position(|&s| s == slot)
     }
 
+    pub fn current_ptr(&mut self) -> *mut u32 {
+        self.cur.as_mut_ptr()
+    }
+
     #[inline]
     pub fn mode(&self) -> Mode {
         // `expect` should never be fired, as mode bits are checked to be valid when

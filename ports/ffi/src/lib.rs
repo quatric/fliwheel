@@ -221,3 +221,17 @@ pub unsafe extern "C" fn fw_next_audio(fw: *mut Fw, out: *mut FwAudio) -> c_int 
     put(&mut out.path, path);
     1
 }
+
+/// Run `trials` random programs through the recompiler and the interpreter.
+/// Returns 0 if they agree, else 1 with the first difference in `out`.
+#[cfg(feature = "jit")]
+#[no_mangle]
+pub unsafe extern "C" fn fw_jit_selftest(seed: u32, trials: u32, out: *mut c_char, out_len: usize) -> c_int {
+    match fliwheel_core::jit::selftest::run(seed, trials) {
+        None => 0,
+        Some(difference) => {
+            put(std::slice::from_raw_parts_mut(out, out_len), &difference);
+            1
+        }
+    }
+}

@@ -26,3 +26,6 @@ aes = "0.8"
 sparse-ram = []
 # Skip the per-frame screen checksums (diagnostics only).
 no-frame-hash = []
+# Recompile ARM to PowerPC (runs on 32-bit PowerPC hosts that provide
+# `fw_jit_sync` and can execute from the heap).
+jit = []

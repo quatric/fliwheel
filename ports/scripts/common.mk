@@ -22,7 +22,7 @@ TLS_WRAP := -Wl,--wrap=pthread_key_create,--wrap=pthread_key_delete,--wrap=pthre
 
 define cargo_std
 	cd $(PORTS)/ffi && __CARGO_TESTS_ONLY_SRC_ROOT=$(FLIWHEEL_STD)/library cargo +$(NIGHTLY) build --release \
-		-Zbuild-std=std,panic_abort -Zjson-target-spec --target $(abspath $(1))
+		-Zbuild-std=std,panic_abort -Zjson-target-spec --target $(abspath $(1)) $(2)
 endef
 
 define cargo_std_builtin
