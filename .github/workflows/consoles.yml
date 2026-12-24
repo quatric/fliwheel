@@ -68,6 +68,8 @@ jobs:
       - name: Install devkitPro packages
         if: matrix.packages
         run: |
+          # The image may already have them; then there is nothing to fetch.
+          dkp-pacman -Q ${{ matrix.packages }} && exit 0
           for i in 1 2 3; do
             dkp-pacman -Sy --noconfirm --needed ${{ matrix.packages }} && exit 0
             sleep $((i * 10))
