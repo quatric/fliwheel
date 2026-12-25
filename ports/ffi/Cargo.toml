@@ -10,6 +10,7 @@ crate-type = ["staticlib"]
 
 [features]
 jit = ["fliwheel-core/jit"]
+gx = ["fliwheel-core/gx"]
 
 [dependencies]
 fliwheel-core = { path = "../../core", features = ["sparse-ram", "no-frame-hash"] }

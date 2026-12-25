@@ -27,6 +27,7 @@ printf '[Options]\nVerbosity = 4\n[Logs]\nOSREPORT = True\nOSREPORT_HLE = True\n
 "$DOLPHIN" -b -u "$D/user" \
     -C Dolphin.General.DumpPath="$out/" -C Dolphin.Core.GFXBackend=OGL \
     -C Dolphin.Movie.DumpFrames=True -C Dolphin.Movie.DumpFramesSilent=True \
+    -C GFX.Hacks.EFBToTextureEnable=False \
     -C GFX.Settings.DumpFramesAsImages=True -e "$dol" > "$out/dolphin.log" 2>&1 &
 pid=$!
 trap 'kill $pid 2>/dev/null; sleep 3; kill -9 $pid 2>/dev/null || true' EXIT

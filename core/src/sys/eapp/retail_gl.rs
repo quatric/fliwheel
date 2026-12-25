@@ -15,6 +15,9 @@ use std::collections::{HashMap, HashSet};
 
 use crate::memory::Memory;
 
+#[cfg(feature = "gx")]
+mod gpu;
+
 pub const FB_WIDTH: usize = 320;
 pub const FB_HEIGHT: usize = 240;
 
@@ -121,6 +124,10 @@ pub struct RetailGl {
     pub frames_presented: u64,
     /// `FLIWHEEL_RETAIL_GL_TRACE`: log every draw to stderr.
     trace: bool,
+    /// Textures as the graphics chip holds them, made when first drawn.
+    #[cfg(feature = "gx")]
+    #[serde(skip)]
+    held_textures: HashMap<(u32, usize, usize), gpu::Held>,
 }
 
 impl RetailGl {
@@ -150,7 +157,11 @@ impl RetailGl {
     }
 
     pub fn new() -> RetailGl {
+        #[cfg(feature = "gx")]
+        gpu::reset();
         RetailGl {
+            #[cfg(feature = "gx")]
+            held_textures: HashMap::new(),
             framebuffer: vec![0; FB_WIDTH * FB_HEIGHT * 3],
             textures: HashMap::new(),
             bound_texture: 0,
@@ -274,6 +285,9 @@ impl RetailGl {
                         (self.clear_color[1].clamp(0.0, 1.0) * 255.0) as u8,
                         (self.clear_color[2].clamp(0.0, 1.0) * 255.0) as u8,
                     ];
+                    #[cfg(feature = "gx")]
+                    self.gpu_clear(px);
+                    #[cfg(not(feature = "gx"))]
                     for chunk in self.framebuffer.chunks_exact_mut(3) {
                         chunk.copy_from_slice(&px);
                     }
@@ -719,6 +733,7 @@ impl RetailGl {
         }
         self.paletted_indices.insert(self.bound_texture, (w, h, indices));
         dump_texture(self.bound_texture, w, h, &rgba);
+        self.texture_changed(self.bound_texture);
         self.textures.insert(
             self.bound_texture,
             Texture {
@@ -755,6 +770,7 @@ impl RetailGl {
         let patch = self.textures.remove(&SCRATCH);
         self.bound_texture = name;
         let Some(patch) = patch else { return };
+        self.texture_changed(name);
         let (dw, dh) = dst;
         if let Some(t) = self.textures.get_mut(&name) {
             for row in 0..h.min(dh.saturating_sub(y)) {
@@ -773,6 +789,8 @@ impl RetailGl {
         if w == 0 || h == 0 || w > 2048 || h > 2048 {
             return;
         }
+        #[cfg(feature = "gx")]
+        self.gpu_read_back();
         let mut rgba = Vec::with_capacity(w * h * 4);
         for row in 0..h {
             let sy = FB_HEIGHT as i64 - 1 - (y + row as i64);
@@ -791,6 +809,7 @@ impl RetailGl {
                 ]);
             }
         }
+        self.texture_changed(self.bound_texture);
         self.textures.insert(
             self.bound_texture,
             Texture {
@@ -833,6 +852,7 @@ impl RetailGl {
         // calls (musika builds its font and panels this way).
         if data == 0 {
             let rgba = vec![0; w * h * 4];
+            self.texture_changed(self.bound_texture);
             self.textures.insert(
                 self.bound_texture,
                 Texture {
@@ -936,6 +956,7 @@ impl RetailGl {
         }
         let alpha_only = format == GL_ALPHA;
         dump_texture(self.bound_texture, w, h, &rgba);
+        self.texture_changed(self.bound_texture);
         self.textures.insert(
             self.bound_texture,
             Texture {
@@ -945,6 +966,11 @@ impl RetailGl {
                 alpha_only,
             },
         );
+    }
+
+    fn texture_changed(&mut self, _name: u32) {
+        #[cfg(feature = "gx")]
+        self.held_textures.retain(|&(name, _, _), _| name != _name);
     }
 
     /// One attribute component, in pixels. A stride of 0 means tightly packed.
@@ -1249,6 +1275,9 @@ impl RetailGl {
             }
             eprintln!("  one_to_one={one_to_one}");
         }
+        #[cfg(feature = "gx")]
+        self.gpu_draw(&v, &tris, textured, one_to_one);
+        #[cfg(not(feature = "gx"))]
         for t in tris {
             self.fill_triangle(&v[t[0]], &v[t[1]], &v[t[2]], textured, one_to_one);
         }

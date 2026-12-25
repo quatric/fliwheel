@@ -29,3 +29,6 @@ no-frame-hash = []
 # Recompile ARM to PowerPC (runs on 32-bit PowerPC hosts that provide
 # `fw_jit_sync` and can execute from the heap).
 jit = []
+# Draw the runtime's graphics calls with the host's graphics chip, through
+# `fw_gpu_*` routines it provides.
+gx = []

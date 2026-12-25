@@ -121,8 +121,20 @@ fn apply_title_options(dir: &Path) {
     eapp::reset_env_cache();
 }
 
+/// Let the host show its own screens again, not the graphics chip's picture.
+unsafe fn forget_picture() {
+    #[cfg(feature = "gx")]
+    {
+        extern "C" {
+            fn fw_gpu_reset();
+        }
+        fw_gpu_reset();
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn fw_close(fw: *mut Fw) {
+    forget_picture();
     if !fw.is_null() {
         drop(Box::from_raw(fw));
     }
@@ -139,6 +151,7 @@ pub unsafe extern "C" fn fw_title(fw: *const Fw) -> *const c_char {
 pub unsafe extern "C" fn fw_run(fw: *mut Fw, cycles: u32) -> c_int {
     let fw = &mut *fw;
     if let Err(e) = fw.system.run_cycles(cycles as usize) {
+        forget_picture();
         fw.error = cstring(format!("{e:?}"));
         return -1;
     }

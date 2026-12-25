@@ -11,8 +11,13 @@ CFLAGS   := -O2 -Wall $(ARCH) -DGEKKO -ffunction-sections -fdata-sections \
 LDFLAGS  := $(ARCH) -Wl,--gc-sections $(TLS_WRAP) -Wl,-Map,build/fliwheel.map \
             -L$(LIBS_DIR)/libwiiinput/lib -L$(LIBS_DIR)/libwiiupdate/lib -L$(LIBOGC)/lib
 LIBS     := -lwiiupdate -linput-wii -lwiikeyboard -lfat -lwiiuse -lbte -logc -lm
+# make GPU=0 keeps the software renderer (to compare pictures).
+GPU      ?= 1
+ifeq ($(GPU),1)
+GPU_FEATURE := --features gx
+endif
 RUSTLIB  := $(CARGO_TARGET_DIR)/powerpc-nintendo-wii/release/libfliwheel_console.a
-SRC      := main.c ../common/app.c ../common/mixer.c ../common/shims.c
+SRC      := main.c gpu.c ../common/app.c ../common/mixer.c ../common/shims.c
 # make PROFILE=1 logs where the time goes (read it with ../scripts/profile.py).
 ifdef PROFILE
 CFLAGS   += -DFW_PROFILE
@@ -24,7 +29,7 @@ all: build/boot.dol
 
 .PHONY: rust libs
 rust:
-	$(call cargo_std,$(PORTS)/targets/powerpc-nintendo-wii.json,--features jit)
+	$(call cargo_std,$(PORTS)/targets/powerpc-nintendo-wii.json,--features jit $(GPU_FEATURE))
 libs:
 	$(MAKE) -C $(LIBS_DIR)/libwiiinput
 	$(MAKE) -C $(LIBS_DIR)/libwiiupdate

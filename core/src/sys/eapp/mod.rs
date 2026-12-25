@@ -3050,6 +3050,15 @@ impl Eapp {
     /// window paths the live-GL renderer uses.
     fn retail_gl_present(&mut self) {
         let Some(gl) = self.retail_gl.as_mut() else { return };
+        // The graphics chip holds the frame: nothing to copy or capture.
+        #[cfg(feature = "gx")]
+        {
+            gl.gpu_present();
+            gl.draws_this_frame = 0;
+        }
+        #[cfg(feature = "gx")]
+        return;
+        #[cfg_attr(feature = "gx", allow(unreachable_code))]
         let fb = gl.framebuffer.clone();
         let draws = std::mem::take(&mut gl.draws_this_frame);
         let index = gl.frames_presented;

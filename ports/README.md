@@ -54,13 +54,15 @@ boot.
 
 * **DS:** this core does not fit. The DS has 4 MB of RAM, the game heap alone
   may grow to 64 MB, the program is about 2 MB, and Rust has no `std` there.
-* **Speed:** too slow to play so far. In Dolphin, the retail games tried on the
-  Wii build (Tetris, both Pac-Mans, Vortex, Zuma, Sonic, Mini Golf) draw
-  correctly at roughly 4 to 12 frames a second. The time goes mostly into the
-  software renderer behind the runtime's graphics calls, not into running the
-  game's code, which is recompiled to PowerPC (about 11 million guest
-  instructions a second on the self test, against 55 million on a desktop).
-  Real hardware is unmeasured; the other consoles interpret.
+* **Speed:** the Wii build recompiles game code to PowerPC and draws the
+  runtime's graphics calls with GX (`make GPU=0` keeps the software renderer).
+  In Dolphin, the title and menu screens of the games tried draw at about 20 to
+  80 frames a second; gameplay and real hardware are unmeasured. The other
+  consoles interpret and draw in software, which is far slower.
+* **Graphics on GX:** pictures were compared with the software renderer on
+  title and menu screens only. A game that reads its own frame back
+  (`glCopyTexImage2D`) goes through a path no tried screen has used. Titles on
+  the older renderer (PAC-MAN 1.0, Vortex) still draw in software.
 * **Self-modifying code:** the recompiler notices stores made by translated
   code into translated code, not ones made by the interpreter or by file
   loads. Code overwritten that way would run stale.

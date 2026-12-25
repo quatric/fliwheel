@@ -11,6 +11,7 @@
 #include <input_wii.h>
 #include <wiiupdate.h>
 
+#include "gpu.h"
 #include "mixer.h"
 #include "plat.h"
 
@@ -58,6 +59,36 @@ void plat_log(const char *line)
     SYS_Report("fliwheel: %s\n", line);
 }
 
+/* How the app's own screen is drawn: one textured quad over the display.
+ * The game's drawing leaves the chip set up its own way. */
+static void ui_state(void)
+{
+    GX_SetViewport(0, 0, mode->fbWidth, mode->efbHeight, 0, 1);
+    GX_SetScissor(0, 0, mode->fbWidth, mode->efbHeight);
+    GX_SetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
+    GX_SetAlphaCompare(GX_ALWAYS, 0, GX_AOP_AND, GX_ALWAYS, 0);
+    GX_SetCopyFilter(mode->aa, mode->sample_pattern, GX_TRUE, mode->vfilter);
+    GX_ClearVtxDesc();
+    GX_SetVtxDesc(GX_VA_POS, GX_DIRECT);
+    GX_SetVtxDesc(GX_VA_TEX0, GX_DIRECT);
+    GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XY, GX_F32, 0);
+    GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
+    GX_SetNumChans(0);
+    GX_SetNumTexGens(1);
+    GX_SetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY);
+    GX_SetNumTevStages(1);
+    GX_SetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLORNULL);
+    GX_SetTevOp(GX_TEVSTAGE0, GX_REPLACE);
+
+    Mtx44 proj;
+    guOrtho(proj, 0, 480, 0, 640, 0, 1);
+    GX_LoadProjectionMtx(proj, GX_ORTHOGRAPHIC);
+    Mtx view;
+    guMtxIdentity(view);
+    GX_LoadPosMtxImm(view, GX_PNMTX0);
+
+}
+
 static void video_init(void)
 {
     VIDEO_Init();
@@ -82,26 +113,8 @@ static void video_init(void)
     GX_SetPixelFmt(GX_PF_RGB8_Z24, GX_ZC_LINEAR);
     GX_SetCullMode(GX_CULL_NONE);
 
-    GX_ClearVtxDesc();
-    GX_SetVtxDesc(GX_VA_POS, GX_DIRECT);
-    GX_SetVtxDesc(GX_VA_TEX0, GX_DIRECT);
-    GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XY, GX_F32, 0);
-    GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
-    GX_SetNumChans(0);
-    GX_SetNumTexGens(1);
-    GX_SetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY);
-    GX_SetNumTevStages(1);
-    GX_SetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLORNULL);
-    GX_SetTevOp(GX_TEVSTAGE0, GX_REPLACE);
-
-    Mtx44 proj;
-    guOrtho(proj, 0, 480, 0, 640, 0, 1);
-    GX_LoadProjectionMtx(proj, GX_ORTHOGRAPHIC);
-    Mtx view;
-    guMtxIdentity(view);
-    GX_LoadPosMtxImm(view, GX_PNMTX0);
-
     GX_InitTexObj(&texture, texels, UI_W, UI_H, GX_TF_RGB565, GX_CLAMP, GX_CLAMP, GX_FALSE);
+    gpu_init();
 }
 
 bool plat_init(int argc, char **argv)
@@ -194,8 +207,12 @@ void plat_present(const uint32_t *argb)
                 }
             }
     DCFlushRange(texels, sizeof(texels));
+    /* A game drawn by the chip is shown from its own texture. */
+    gpu_suspend();
+    ui_state();
+    GXTexObj *game = gpu_front();
     GX_InvalidateTexAll();
-    GX_LoadTexObj(&texture, GX_TEXMAP0);
+    GX_LoadTexObj(game ? game : &texture, GX_TEXMAP0);
     GX_Begin(GX_QUADS, GX_VTXFMT0, 4);
     GX_Position2f32(0, 0);
     GX_TexCoord2f32(0, 0);
