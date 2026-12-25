@@ -1311,6 +1311,10 @@ impl RetailGl {
         } else {
             ((0, 0), (0, 0))
         };
+        // Looked up once: hashing for every pixel was a fifth of a console's
+        // frame.
+        let texture = if textured { Some(&self.textures[&self.bound_texture_u0]) } else { None };
+        let additive = self.additive_pipes.contains(&self.pipeline);
         for py in min_y..=(max_y as usize) {
             for px in min_x..=(max_x as usize) {
                 let (fx, fy) = (px as f32 + 0.5, py as f32 + 0.5);
@@ -1330,10 +1334,9 @@ impl RetailGl {
                 if alpha == 0 {
                     continue;
                 }
-                if textured {
+                if let Some(t) = texture {
                     let fu = w0 * a.u + w1 * b.u + w2 * c.u;
                     let fv = w0 * a.w + w1 * b.w + w2 * c.w;
-                    let t = &self.textures[&self.bound_texture_u0];
                     // Coordinates are in texels on this driver whatever the
                     // target; sample bilinearly at texel centres, weighting
                     // colour by alpha so colour-keyed magenta drops out.
@@ -1343,33 +1346,30 @@ impl RetailGl {
                     let (x1, y1) = ((x0 + 1).min(u_rect.1), (y0 + 1).min(v_rect.1));
                     let (dx, dy) = (sx - x0 as f32, sy - y0 as f32);
                     let at = |x: usize, y: usize| (y * t.w + x) * 4;
-                    let (p00, p10, p01, p11) = (at(x0, y0), at(x1, y0), at(x0, y1), at(x1, y1));
-                    let (dx, dy) = if one_to_one {
-                        (
-                            if dx >= 0.5 { 1.0 } else { 0.0 },
-                            if dy >= 0.5 { 1.0 } else { 0.0 },
-                        )
+                    // A 1:1 copy takes the nearest texel whole; anything else
+                    // blends the four around it, weighting colour by alpha.
+                    let mut taps = [(0.0f32, 0usize); 4];
+                    let (a_f, a_sum, count) = if one_to_one {
+                        let p = at(if dx >= 0.5 { x1 } else { x0 }, if dy >= 0.5 { y1 } else { y0 });
+                        let a = t.rgba[p + 3];
+                        taps[0] = (1.0, p);
+                        (a, a as f32, 1)
                     } else {
-                        (dx, dy)
+                        taps = [
+                            ((1.0 - dx) * (1.0 - dy), at(x0, y0)),
+                            (dx * (1.0 - dy), at(x1, y0)),
+                            ((1.0 - dx) * dy, at(x0, y1)),
+                            (dx * dy, at(x1, y1)),
+                        ];
+                        let sum = taps.iter().fold(0.0, |s, &(w, p)| s + w * t.rgba[p + 3] as f32);
+                        (round_u8(sum), sum, 4)
                     };
-                    let w00 = (1.0 - dx) * (1.0 - dy);
-                    let w10 = dx * (1.0 - dy);
-                    let w01 = (1.0 - dx) * dy;
-                    let w11 = dx * dy;
-                    let (a00, a10, a01, a11) = (
-                        t.rgba[p00 + 3] as f32,
-                        t.rgba[p10 + 3] as f32,
-                        t.rgba[p01 + 3] as f32,
-                        t.rgba[p11 + 3] as f32,
-                    );
-                    let a_sum = w00 * a00 + w10 * a10 + w01 * a01 + w11 * a11;
-                    let a_f = a_sum.round().clamp(0.0, 255.0) as u8;
                     if a_f < 8 && !self.ignore_colour_key {
                         continue;
                     }
                     // Texture alpha times the vertex alpha (1.0 unless a
                     // four-component colour array supplies one).
-                    alpha = (a_f as f32 * vertex_alpha).round() as u8;
+                    alpha = round_u8(a_f as f32 * vertex_alpha);
                     if alpha == 0 {
                         continue;
                     }
@@ -1382,11 +1382,13 @@ impl RetailGl {
                             if a_sum <= 0.0 {
                                 return 0;
                             }
-                            let v = w00 * a00 * t.rgba[p00 + i] as f32
-                                + w10 * a10 * t.rgba[p10 + i] as f32
-                                + w01 * a01 * t.rgba[p01 + i] as f32
-                                + w11 * a11 * t.rgba[p11 + i] as f32;
-                            (v / a_sum).round().clamp(0.0, 255.0) as u8
+                            if count == 1 {
+                                return t.rgba[taps[0].1 + i];
+                            }
+                            let v = taps.iter().fold(0.0, |v, &(w, p)| {
+                                v + w * t.rgba[p + 3] as f32 * t.rgba[p + i] as f32
+                            });
+                            round_u8(v / a_sum)
                         };
                         rgb = [
                             ((chan(0) as u32 * vtx[0] as u32 + 127) / 255) as u8,
@@ -1417,16 +1419,16 @@ impl RetailGl {
                     && (!self.no_modulate || matches!(self.pipeline, 1 | 8 | 10 | 16 | 17) || (tex_alpha_only && !colour_array))
                 {
                     for (v, m) in rgb.iter_mut().zip(&self.modulate) {
-                        *v = (*v as f32 * m).round().clamp(0.0, 255.0) as u8;
+                        *v = round_u8(*v as f32 * m);
                     }
-                    alpha = (alpha as f32 * self.modulate[3]).round().clamp(0.0, 255.0) as u8;
+                    alpha = round_u8(alpha as f32 * self.modulate[3]);
                     if alpha < 8 && !self.ignore_colour_key {
                         continue;
                     }
                 }
                 let row = if flip { FB_HEIGHT - 1 - py } else { py };
                 let o = (row * FB_WIDTH + px) * 3;
-                if self.additive_pipes.contains(&self.pipeline) {
+                if additive {
                     let a = alpha as u32;
                     for (v, &dst) in rgb.iter_mut().zip(&self.framebuffer[o..o + 3]) {
                         let add = (*v as u32 * a + 127) / 255;
@@ -1444,6 +1446,28 @@ impl RetailGl {
                 }
                 self.framebuffer[o..o + 3].copy_from_slice(&rgb);
             }
+        }
+    }
+}
+
+/// `x.round().clamp(0.0, 255.0) as u8` without the library call, which the
+/// Wii's CPU pays dearly for.
+#[inline(always)]
+fn round_u8(x: f32) -> u8 {
+    let whole = x as u8;
+    whole.saturating_add((x - whole as f32 >= 0.5) as u8)
+}
+
+#[cfg(test)]
+mod round_tests {
+    #[test]
+    fn matches_round() {
+        for i in -2000..600_000 {
+            let x = i as f32 / 2048.0;
+            assert_eq!(super::round_u8(x), x.round().clamp(0.0, 255.0) as u8, "{}", x);
+        }
+        for x in [0.499_999_97f32, 1.499_999_9, f32::NAN, f32::INFINITY, -f32::INFINITY] {
+            assert_eq!(super::round_u8(x), x.round().clamp(0.0, 255.0) as u8, "{}", x);
         }
     }
 }

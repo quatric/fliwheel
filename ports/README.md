@@ -54,10 +54,13 @@ boot.
 
 * **DS:** this core does not fit. The DS has 4 MB of RAM, the game heap alone
   may grow to 64 MB, the program is about 2 MB, and Rust has no `std` there.
-* **Speed:** the Wii build recompiles ARM and Thumb to PowerPC and runs about
-  11 million guest instructions a second in Dolphin on the self test (2.2
-  million interpreted), against 55 million on a desktop. Real games are
-  untested, as is real hardware. The other consoles interpret.
+* **Speed:** too slow to play so far. In Dolphin, the retail games tried on the
+  Wii build (Tetris, both Pac-Mans, Vortex, Zuma, Sonic, Mini Golf) draw
+  correctly at roughly 4 to 12 frames a second. The time goes mostly into the
+  software renderer behind the runtime's graphics calls, not into running the
+  game's code, which is recompiled to PowerPC (about 11 million guest
+  instructions a second on the self test, against 55 million on a desktop).
+  Real hardware is unmeasured; the other consoles interpret.
 * **Self-modifying code:** the recompiler notices stores made by translated
   code into translated code, not ones made by the interpreter or by file
   loads. Code overwritten that way would run stale.
