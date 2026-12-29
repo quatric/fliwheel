@@ -7,9 +7,9 @@ frontend over the shared app in `common/`.
 | Console | Build | Output | Run on the console or an emulator |
 | --- | --- | --- | --- |
 | Wii | `make -C ports/wii` | `boot.dol` (`sd:/apps/fliwheel/`) | self test passes in Dolphin |
-| Wii U (Aroma) | `make -C ports/wiiu` | `fliwheel.wuhb` | self test runs in Cemu, picture black there |
-| 3DS | `make -C ports/n3ds` | `fliwheel.3dsx` | self test drawn in Azahar |
-| Switch | `make -C ports/switch` | `fliwheel.nro` | self test passes in Ryujinx |
+| Wii U (Aroma) | `make -C ports/wiiu` | `fliwheel.wuhb` | self test and four games open in Cemu, picture black there |
+| 3DS | `make -C ports/n3ds` | `fliwheel.3dsx` | self test passes in Azahar, four games draw |
+| Switch | `make -C ports/switch` | `fliwheel.nro` | self test passes in Ryujinx, four games reach their menus |
 | DS | not ported | | |
 
 Game bundle folders go in `games/` under the app's folder:
@@ -50,9 +50,17 @@ emulator from a variable and stops only the copy it started:
 `cemu-test.sh` only checks the app's log: Cemu 2.6 shows the Wii U build's
 screen as black (a GPU clear reaches the window, the copy from the CPU-written
 surface does not). `azahar-test.sh` needs a portable copy of Azahar (a `user`
-folder beside the app) and has not completed a run yet; the 3DS picture was
-checked by hand. No console other than the Wii has been tried with retail
-games, and none on real hardware.
+folder beside the app).
+
+Tetris, Ms. PAC-MAN, Sudoku and Sonic were each tried on the 3DS, Switch and
+Wii U builds for about a minute, without input. On Switch all four reached a
+menu or name screen. On 3DS in Azahar all four draw correctly but slowly,
+about 1 to 4 frames a second. On Wii U all four open; Cemu's logging, needed
+to see that, slows it too much to say how fast. Nothing has run on real
+hardware.
+
+The 3DS build writes its log, including why it stopped, to
+`sd:/3ds/fliwheel/log.txt`.
 
 The PowerPC target turns off LLVM's `crbits`: with it, `std` uses `crnand`,
 on which the Wii U build stopped for good in Cemu 2.6 (in

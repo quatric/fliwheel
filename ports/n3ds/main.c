@@ -1,10 +1,13 @@
 /* 3DS: game on the top screen, the click wheel on the touch screen, ndsp
  * sound, lib3dsupdate updates. */
 #include <3ds.h>
+#include <fcntl.h>
 #include <malloc.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <3dsupdate.h>
 
@@ -23,7 +26,28 @@ u32 __stacksize__ = 256 * 1024;
 #define WHEEL_X 160
 #define WHEEL_Y 120
 
-void plat_log(const char *line) { svcOutputDebugString(line, (s32)strlen(line)); }
+/* The app's log, on the SD card. It is also standard error, where Rust says why
+ * it gave up (a panic, or running out of memory). */
+static int log_fd = -1;
+
+static void log_open(void)
+{
+    mkdir("sdmc:/3ds", 0777);
+    mkdir("sdmc:/3ds/fliwheel", 0777);
+    log_fd = open("sdmc:/3ds/fliwheel/log.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (log_fd >= 0)
+        dup2(log_fd, 2);
+}
+
+void plat_log(const char *line)
+{
+    svcOutputDebugString(line, (s32)strlen(line));
+    if (log_fd >= 0) {
+        write(log_fd, line, strlen(line));
+        write(log_fd, "\n", 1);
+        fsync(log_fd);
+    }
+}
 
 static void draw_wheel(void)
 {
@@ -43,6 +67,7 @@ bool plat_init(int argc, char **argv)
 {
     osSetSpeedupEnable(true); /* New 3DS: 804 MHz */
     gfxInitDefault();
+    log_open();
     gfxSetDoubleBuffering(GFX_BOTTOM, false);
     draw_wheel();
     CTRUPDATE_SetAppPath(argc > 0 ? argv[0] : NULL);

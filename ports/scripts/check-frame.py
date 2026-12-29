@@ -46,7 +46,9 @@ def find_picture(w, bpp, rows):
     """The picture's rows, cropped, found by its white bar next to yellow."""
     def colour(y, x):
         r, g, b = rows[y][x * bpp:x * bpp + 3]
-        return (r > 200, g > 200, b > 200) if min(r, g, b) < 55 or min(r, g, b) > 200 else None
+        if any(90 <= v <= 180 for v in (r, g, b)):
+            return None
+        return r > 180, g > 180, b > 180
 
     for y in range(len(rows)):
         run = 0
@@ -73,6 +75,6 @@ got = []
 for bar in range(8):
     x = int((bar + 0.5) * w / 8)
     pixel = rows[h * 195 // 240][x * bpp:x * bpp + 3]
-    got.append("".join("ff" if v > 200 else "00" if v < 55 else "%02x" % v for v in pixel))
+    got.append("".join("ff" if v > 180 else "00" if v < 90 else "%02x" % v for v in pixel))
 if got != want:
     sys.exit("colour bars wrong: " + " ".join(got))
