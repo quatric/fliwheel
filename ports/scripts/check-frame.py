@@ -1,4 +1,8 @@
-"""Check that a screenshot of the self test shows its colour bars."""
+"""Check that a screenshot of the self test shows its colour bars.
+
+check-frame.py [--window] shot.png
+--window: the shot is of an emulator window, so find the picture in it first.
+"""
 import struct
 import sys
 import zlib
@@ -38,7 +42,30 @@ def read_png(path):
     return w, h, bpp, rows
 
 
-w, h, bpp, rows = read_png(sys.argv[1])
+def find_picture(w, bpp, rows):
+    """The picture's rows, cropped, found by its white bar next to yellow."""
+    def colour(y, x):
+        r, g, b = rows[y][x * bpp:x * bpp + 3]
+        return (r > 200, g > 200, b > 200) if min(r, g, b) < 55 or min(r, g, b) > 200 else None
+
+    for y in range(len(rows)):
+        run = 0
+        for x in range(w):
+            if colour(y, x) == (True, True, True):
+                run += 1
+                continue
+            if run >= 20 and any(colour(y, x + k) == (True, True, False) for k in range(min(3, w - x))):
+                left, width, height = x - run, run * 8, run * 6
+                if left + width <= w and y + height <= len(rows):
+                    crop = [row[left * bpp:(left + width) * bpp] for row in rows[y:y + height]]
+                    return width, height, crop
+            run = 0
+    sys.exit("no colour bars in the window")
+
+
+w, h, bpp, rows = read_png(sys.argv[-1])
+if "--window" in sys.argv:
+    w, h, rows = find_picture(w, bpp, rows)
 # The middle of each bar, between the lowest the square goes (row 190 of 240)
 # and the frame counter (row 200).
 want = ["ffffff", "ffff00", "00ffff", "00ff00", "ff00ff", "ff0000", "0000ff", "000000"]

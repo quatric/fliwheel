@@ -7,9 +7,9 @@ frontend over the shared app in `common/`.
 | Console | Build | Output | Run on the console or an emulator |
 | --- | --- | --- | --- |
 | Wii | `make -C ports/wii` | `boot.dol` (`sd:/apps/fliwheel/`) | self test passes in Dolphin |
-| Wii U (Aroma) | `make -C ports/wiiu` | `fliwheel.wuhb` | not yet |
-| 3DS | `make -C ports/n3ds` | `fliwheel.3dsx` | not yet |
-| Switch | `make -C ports/switch` | `fliwheel.nro` | not yet |
+| Wii U (Aroma) | `make -C ports/wiiu` | `fliwheel.wuhb` | self test runs in Cemu, picture black there |
+| 3DS | `make -C ports/n3ds` | `fliwheel.3dsx` | self test drawn in Azahar |
+| Switch | `make -C ports/switch` | `fliwheel.nro` | self test passes in Ryujinx |
 | DS | not ported | | |
 
 Game bundle folders go in `games/` under the app's folder:
@@ -39,6 +39,24 @@ program, waits for the app to log that it opened it, and checks the colour bars
 in a dumped frame. With `FLIWHEEL_JITTEST=1` it first runs 20,000 random ARM
 and Thumb programs through both the recompiler and the interpreter and
 compares registers, flags and memory.
+
+The other consoles have the same kind of script, for macOS. Each takes the
+emulator from a variable and stops only the copy it started:
+
+    CEMU=/path/to/Cemu.app sh ports/scripts/cemu-test.sh
+    RYUJINX=/path/to/Ryujinx.app RYUJINX_DATA=/path/to/data sh ports/scripts/ryujinx-test.sh
+    AZAHAR=/path/to/Azahar.app sh ports/scripts/azahar-test.sh
+
+`cemu-test.sh` only checks the app's log: Cemu 2.6 shows the Wii U build's
+screen as black (a GPU clear reaches the window, the copy from the CPU-written
+surface does not). `azahar-test.sh` needs a portable copy of Azahar (a `user`
+folder beside the app) and has not completed a run yet; the 3DS picture was
+checked by hand. No console other than the Wii has been tried with retail
+games, and none on real hardware.
+
+The PowerPC target turns off LLVM's `crbits`: with it, `std` uses `crnand`,
+on which the Wii U build stopped for good in Cemu 2.6 (in
+`Path::file_name`, while opening a game).
 
 To see where the Wii build spends its time, build it with `make PROFILE=1 -B`,
 run the test above for 40 seconds or more, then
